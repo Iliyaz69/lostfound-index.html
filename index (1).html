@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EC lost and found</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--fg:#16202e;--muted:#5b677a;--line:#dde3ec;--accent:#1463b8;--on:#fff;--lost:#c0262d;--found:#1b7f4b;
+--head:'Space Grotesk',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151d;--card:#19212d;--fg:#e8edf5;--muted:#9aa7bb;--line:#2b3647;--accent:#6db0f5;--on:#08131f;--lost:#ff7b80;--found:#58c98a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body)}
+main{max-width:760px;margin:auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 30px/1.15 var(--head);margin:0}
+h2{font:600 17px var(--head);margin:0 0 10px}
+p{margin:6px 0;color:var(--muted)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,textarea,select{width:100%;padding:10px 12px;font:16px var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+textarea{min-height:70px;resize:vertical}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.row>div{min-width:0}
+button{font:600 14px var(--body);padding:10px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on);cursor:pointer}
+button.ghost{background:none;color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.seg button{background:var(--bg);color:var(--fg);border-color:var(--line)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.5 var(--body);margin:12px 0 0}
+#msg{font-size:13px;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{border:1px solid var(--line);border-left:6px solid var(--lost);border-radius:10px;padding:12px;background:var(--bg)}
+li.found{border-left-color:var(--found)}li.done{opacity:.55}
+li b{overflow-wrap:anywhere}
+li small{display:block;color:var(--muted)}
+.kind{font:600 12px var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--lost)}
+li.found .kind{color:var(--found)}
+.match{margin-top:8px;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px dashed var(--found)}
+.acts{display:flex;gap:8px;margin-top:8px}
+.acts button{padding:5px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>EC lost and found</h1>
+  <p>Lost something at college, or found something? Fill in the form, copy the ready message and post it in AVN student. Unofficial student project. The list below stays in this browser only. Use made-up or minimal details, never ID numbers.</p>
+
+  <section>
+    <h2>New post</h2>
+    <div class="bar seg" role="group" aria-label="Type of post">
+      <button type="button" id="bLost" aria-pressed="true">I lost something</button>
+      <button type="button" id="bFound" aria-pressed="false">I found something</button>
+    </div>
+    <div class="row">
+      <div><label for="item">What is it?</label><input id="item" placeholder="Black wallet"></div>
+      <div><label for="cat">Type</label>
+        <select id="cat"><option>Phone</option><option>Keys</option><option>Wallet or card</option><option>Bag</option><option>Clothes</option><option>Headphones</option><option>Laptop or charger</option><option>Other</option></select></div>
+      <div><label for="place">Where?</label><input id="place" placeholder="Room 305 or canteen"></div>
+      <div><label for="date">When?</label><input id="date" type="date"></div>
+    </div>
+    <div class="row">
+      <div style="grid-column:1/-1"><label for="desc">Details (colour, brand, marks)</label><textarea id="desc" placeholder="Small, has a blue keychain"></textarea></div>
+      <div><label for="contact">How to reach you</label><input id="contact" placeholder="Telegram @username"></div>
+      <div id="holdWrap"><label for="hold">Where is the item now?</label><input id="hold" placeholder="With me / at the front desk"></div>
+    </div>
+    <div class="bar"><button id="make" type="button">Create message</button><span id="msg" aria-live="polite"></span></div>
+    <div id="outBox" hidden>
+      <pre id="out"></pre>
+      <div class="bar"><button id="copy" type="button">Copy for AVN</button><button class="ghost" id="save" type="button">Add to list below</button></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="sum">Board</h2>
+    <div class="row" style="margin-top:0">
+      <div><label for="q">Search</label><input id="q" type="search" placeholder="wallet, keys, 305"></div>
+      <div><label for="f">Show</label><select id="f"><option value="">All</option><option value="lost">Lost</option><option value="found">Found</option></select></div>
+    </div>
+    <ul id="list" style="margin-top:12px"></ul>
+    <div class="bar"><button class="ghost" id="clearEx" type="button" hidden>Remove example posts</button></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+let kind='lost',items=[],last=null;
+// ---- matching (pure function) ----
+const words=s=>(s||'').toLowerCase().split(/[^a-zа-яё0-9]+/).filter(w=>w.length>2);
+function matches(a,all){
+  if(a.done)return[];
+  const wa=new Set(words(a.item+' '+a.desc));
+  return all.filter(b=>b!==a&&!b.done&&b.kind!==a.kind).map(b=>{
+    const shared=words(b.item+' '+b.desc).filter(w=>wa.has(w)).length;
+    return {b,score:(b.cat===a.cat?2:0)+shared};
+  }).filter(x=>x.score>=3||(x.score>=2&&x.b.cat===a.cat)).sort((x,y)=>y.score-x.score).map(x=>x.b);
+}
+// ---- end of matching ----
+function load(){try{items=JSON.parse(localStorage.getItem('eclf'))}catch(e){items=null}
+  if(!Array.isArray(items)){const t=iso(new Date());
+    items=[{id:1,kind:'lost',item:'Black wallet',cat:'Wallet or card',place:'Canteen',date:t,desc:'Small, black leather',contact:'Example: ask at front desk',ex:true},
+           {id:2,kind:'found',item:'Wallet',cat:'Wallet or card',place:'Room 305',date:t,desc:'Black leather, no cards',contact:'Example: front desk',hold:'Front desk',ex:true},
+           {id:3,kind:'found',item:'Keys with blue keychain',cat:'Keys',place:'Hallway, 2nd floor',date:t,desc:'Three keys',contact:'Example: front desk',hold:'Front desk',ex:true}]}}
+function save(){try{localStorage.setItem('eclf',JSON.stringify(items))}catch(e){}}
+function setKind(k){kind=k;$('bLost').setAttribute('aria-pressed',k==='lost');$('bFound').setAttribute('aria-pressed',k==='found');$('holdWrap').hidden=k==='lost';$('outBox').hidden=true}
+function read(){return{kind,item:$('item').value.trim(),cat:$('cat').value,place:$('place').value.trim(),date:$('date').value,desc:$('desc').value.trim(),contact:$('contact').value.trim(),hold:$('hold').value.trim()}}
+function text(p){
+  return `${p.kind==='lost'?'LOST':'FOUND'}: ${p.item}\nType: ${p.cat}\n${p.kind==='lost'?'Lost':'Found'} at: ${p.place||'not sure'}, ${p.date||''}\n`+
+  (p.desc?`Details: ${p.desc}\n`:'')+(p.kind==='found'&&p.hold?`Now: ${p.hold}\n`:'')+`Contact: ${p.contact||'write in AVN'}`}
+$('bLost').onclick=()=>setKind('lost');$('bFound').onclick=()=>setKind('found');
+$('make').onclick=()=>{const p=read();
+  if(!p.item){$('msg').textContent='Write what the item is.';return}
+  last=p;$('out').textContent=text(p);$('outBox').hidden=false;$('msg').textContent=''};
+$('copy').onclick=async()=>{const t=$('out').textContent;
+  try{await navigator.clipboard.writeText(t);$('msg').textContent='Copied. Paste it in AVN student.'}
+  catch(e){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('msg').textContent='Text selected. Press Ctrl+C.'}};
+$('save').onclick=()=>{if(!last)return;items.unshift({...last,id:Date.now()});save();last=null;
+  ['item','place','desc','hold'].forEach(k=>$(k).value='');$('outBox').hidden=true;$('msg').textContent='Added to the list.';render()};
+function render(){
+  const q=$('q').value.toLowerCase().trim(),f=$('f').value;
+  const vis=items.filter(i=>(!f||i.kind===f)&&(!q||[i.item,i.desc,i.place,i.cat].join(' ').toLowerCase().includes(q)));
+  $('sum').textContent=`Board: ${items.filter(i=>!i.done&&i.kind==='lost').length} lost, ${items.filter(i=>!i.done&&i.kind==='found').length} found`;
+  $('list').replaceChildren(...vis.map(it=>{
+    const li=document.createElement('li');li.className=(it.kind==='found'?'found ':'')+(it.done?'done':'');
+    const k=document.createElement('span');k.className='kind';k.textContent=it.kind==='lost'?'Lost':'Found';
+    const b=document.createElement('b');b.textContent=' '+it.item;
+    const s=document.createElement('small');s.textContent=`${it.cat} · ${it.place||'place not set'} · ${it.date||''}`+(it.desc?` · ${it.desc}`:'');
+    const c=document.createElement('small');c.textContent='Contact: '+(it.contact||'-');
+    li.append(k,b,s,c);
+    const m=matches(it,items);
+    if(m.length){const d=document.createElement('div');d.className='match';
+      d.textContent='Possible match: '+m.map(x=>`${x.item} (${x.place||'?'}, ${x.contact||'-'})`).join('; ');li.append(d)}
+    const a=document.createElement('div');a.className='acts';
+    const r=document.createElement('button');r.className='ghost';r.textContent=it.done?'Reopen':'Returned to owner';r.onclick=()=>{it.done=!it.done;save();render()};
+    const x=document.createElement('button');x.className='ghost';x.textContent='Delete';x.onclick=()=>{items=items.filter(z=>z!==it);save();render()};
+    a.append(r,x);li.append(a);return li}));
+  $('clearEx').hidden=!items.some(i=>i.ex);
+}
+$('q').oninput=render;$('f').onchange=render;
+$('clearEx').onclick=()=>{items=items.filter(i=>!i.ex);save();render()};
+$('date').value=iso(new Date());
+load();setKind('lost');render();
+</script>
+</body>
+</html>
