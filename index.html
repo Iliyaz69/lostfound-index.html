@@ -37,6 +37,7 @@ li small{display:block;color:var(--muted)}
 .kind{font:600 12px var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--lost)}
 li.found .kind{color:var(--found)}
 .match{margin-top:8px;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px dashed var(--found)}
+.thumb{display:block;max-width:150px;max-height:150px;border-radius:8px;margin-top:8px;border:1px solid var(--line)}
 .acts{display:flex;gap:8px;margin-top:8px}
 .acts button{padding:5px 10px;font-size:13px}
 </style>
@@ -55,18 +56,20 @@ li.found .kind{color:var(--found)}
     <div class="row">
       <div><label for="item">What is it?</label><input id="item" placeholder="Black wallet"></div>
       <div><label for="cat">Type</label>
-        <select id="cat"><option>Phone</option><option>Keys</option><option>Wallet or card</option><option>Bag</option><option>Clothes</option><option>Headphones</option><option>Laptop or charger</option><option>Other</option></select></div>
+        <select id="cat"><option>Laptop charger</option><option>Phone</option><option>Keys</option><option>Wallet or card</option><option>Bag</option><option>Clothes</option><option>Headphones</option><option>Laptop</option><option>Other</option></select></div>
       <div><label for="place">Where?</label><input id="place" placeholder="Room 305 or canteen"></div>
       <div><label for="date">When?</label><input id="date" type="date"></div>
     </div>
     <div class="row">
       <div style="grid-column:1/-1"><label for="desc">Details (colour, brand, marks)</label><textarea id="desc" placeholder="Small, has a blue keychain"></textarea></div>
+      <div style="grid-column:1/-1"><label for="photo">Photo (optional)</label><input id="photo" type="file" accept="image/*"><img id="prev" class="thumb" alt="Photo preview" hidden></div>
       <div><label for="contact">How to reach you</label><input id="contact" placeholder="Telegram @username"></div>
       <div id="holdWrap"><label for="hold">Where is the item now?</label><input id="hold" placeholder="With me / at the front desk"></div>
     </div>
     <div class="bar"><button id="make" type="button">Create message</button><span id="msg" aria-live="polite"></span></div>
     <div id="outBox" hidden>
       <pre id="out"></pre>
+      <p id="photoHint" hidden>Your photo cannot be copied as text. In AVN, attach the same photo from your gallery.</p>
       <div class="bar"><button id="copy" type="button">Copy for AVN</button><button class="ghost" id="save" type="button">Add to list below</button></div>
     </div>
   </section>
@@ -85,7 +88,7 @@ li.found .kind{color:var(--found)}
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-let kind='lost',items=[],last=null;
+let kind='lost',items=[],last=null,photoData='';
 // ---- matching (pure function) ----
 const words=s=>(s||'').toLowerCase().split(/[^a-zа-яё0-9]+/).filter(w=>w.length>2);
 function matches(a,all){
@@ -97,26 +100,32 @@ function matches(a,all){
   }).filter(x=>x.score>=3||(x.score>=2&&x.b.cat===a.cat)).sort((x,y)=>y.score-x.score).map(x=>x.b);
 }
 // ---- end of matching ----
-function load(){try{items=JSON.parse(localStorage.getItem('eclf'))}catch(e){items=null}
+function load(){try{items=JSON.parse(localStorage.getItem('eclf2'))}catch(e){items=null}
   if(!Array.isArray(items)){const t=iso(new Date());
-    items=[{id:1,kind:'lost',item:'Black wallet',cat:'Wallet or card',place:'Canteen',date:t,desc:'Small, black leather',contact:'Example: ask at front desk',ex:true},
-           {id:2,kind:'found',item:'Wallet',cat:'Wallet or card',place:'Room 305',date:t,desc:'Black leather, no cards',contact:'Example: front desk',hold:'Front desk',ex:true},
+    items=[{id:1,kind:'lost',item:'Laptop charger 65W',cat:'Laptop charger',place:'Room 305',date:t,desc:'White, USB-C, small scratch',contact:'Example: Telegram @student1',ex:true},
+           {id:2,kind:'found',item:'White USB-C charger',cat:'Laptop charger',place:'Room 305',date:t,desc:'65W, with a cable',contact:'Example: front desk',hold:'Front desk',ex:true},
            {id:3,kind:'found',item:'Keys with blue keychain',cat:'Keys',place:'Hallway, 2nd floor',date:t,desc:'Three keys',contact:'Example: front desk',hold:'Front desk',ex:true}]}}
-function save(){try{localStorage.setItem('eclf',JSON.stringify(items))}catch(e){}}
+function save(){try{localStorage.setItem('eclf2',JSON.stringify(items))}catch(e){$('msg').textContent='Could not save here (browser storage is full or blocked).'}}
+$('photo').onchange=e=>{const f=e.target.files[0];photoData='';$('prev').hidden=true;if(!f)return;
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{const s=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    photoData=c.toDataURL('image/jpeg',.7);$('prev').src=photoData;$('prev').hidden=false;URL.revokeObjectURL(url)};
+  img.onerror=()=>{$('msg').textContent='Could not read this photo. Try another one.'};img.src=url};
 function setKind(k){kind=k;$('bLost').setAttribute('aria-pressed',k==='lost');$('bFound').setAttribute('aria-pressed',k==='found');$('holdWrap').hidden=k==='lost';$('outBox').hidden=true}
-function read(){return{kind,item:$('item').value.trim(),cat:$('cat').value,place:$('place').value.trim(),date:$('date').value,desc:$('desc').value.trim(),contact:$('contact').value.trim(),hold:$('hold').value.trim()}}
+function read(){return{kind,item:$('item').value.trim(),cat:$('cat').value,place:$('place').value.trim(),date:$('date').value,desc:$('desc').value.trim(),contact:$('contact').value.trim(),hold:$('hold').value.trim(),photo:photoData}}
 function text(p){
   return `${p.kind==='lost'?'LOST':'FOUND'}: ${p.item}\nType: ${p.cat}\n${p.kind==='lost'?'Lost':'Found'} at: ${p.place||'not sure'}, ${p.date||''}\n`+
-  (p.desc?`Details: ${p.desc}\n`:'')+(p.kind==='found'&&p.hold?`Now: ${p.hold}\n`:'')+`Contact: ${p.contact||'write in AVN'}`}
+  (p.desc?`Details: ${p.desc}\n`:'')+(p.kind==='found'&&p.hold?`Now: ${p.hold}\n`:'')+(p.photo?'Photo: attached\n':'')+`Contact: ${p.contact||'write in AVN'}`}
 $('bLost').onclick=()=>setKind('lost');$('bFound').onclick=()=>setKind('found');
 $('make').onclick=()=>{const p=read();
   if(!p.item){$('msg').textContent='Write what the item is.';return}
-  last=p;$('out').textContent=text(p);$('outBox').hidden=false;$('msg').textContent=''};
+  last=p;$('out').textContent=text(p);$('photoHint').hidden=!p.photo;$('outBox').hidden=false;$('msg').textContent=''};
 $('copy').onclick=async()=>{const t=$('out').textContent;
   try{await navigator.clipboard.writeText(t);$('msg').textContent='Copied. Paste it in AVN student.'}
   catch(e){const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('msg').textContent='Text selected. Press Ctrl+C.'}};
 $('save').onclick=()=>{if(!last)return;items.unshift({...last,id:Date.now()});save();last=null;
-  ['item','place','desc','hold'].forEach(k=>$(k).value='');$('outBox').hidden=true;$('msg').textContent='Added to the list.';render()};
+  ['item','place','desc','hold','photo'].forEach(k=>$(k).value='');photoData='';$('prev').hidden=true;$('outBox').hidden=true;$('msg').textContent='Added to the list.';render()};
 function render(){
   const q=$('q').value.toLowerCase().trim(),f=$('f').value;
   const vis=items.filter(i=>(!f||i.kind===f)&&(!q||[i.item,i.desc,i.place,i.cat].join(' ').toLowerCase().includes(q)));
@@ -128,6 +137,7 @@ function render(){
     const s=document.createElement('small');s.textContent=`${it.cat} · ${it.place||'place not set'} · ${it.date||''}`+(it.desc?` · ${it.desc}`:'');
     const c=document.createElement('small');c.textContent='Contact: '+(it.contact||'-');
     li.append(k,b,s,c);
+    if(it.photo){const im=document.createElement('img');im.className='thumb';im.src=it.photo;im.alt='Photo of '+it.item;li.append(im)}
     const m=matches(it,items);
     if(m.length){const d=document.createElement('div');d.className='match';
       d.textContent='Possible match: '+m.map(x=>`${x.item} (${x.place||'?'}, ${x.contact||'-'})`).join('; ');li.append(d)}
